@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="TngTech.ArchUnitNET.xUnitV3" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DurableApi.Domain\DurableApi.Domain.csproj" />
+    <ProjectReference Include="..\..\src\DurableApi.Application\DurableApi.Application.csproj" />
+    <ProjectReference Include="..\..\src\DurableApi.Infrastructure\DurableApi.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\DurableApi.Api\DurableApi.Api.csproj" />
+    <ProjectReference Include="..\..\src\DurableApi.Worker\DurableApi.Worker.csproj" />
+    <ProjectReference Include="..\..\src\DurableApi.Migrator\DurableApi.Migrator.csproj" />
+  </ItemGroup>
+
+</Project>

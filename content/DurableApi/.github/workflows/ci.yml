@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  build_and_analyze:
+    name: Restore, Format, Audit, Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          global-json-file: global.json
+      - name: Locked restore
+        run: dotnet restore DurableApi.sln --locked-mode
+      - name: Vulnerability scan
+        run: |
+          VULN_OUT=$(dotnet list DurableApi.sln package --vulnerable --include-transitive)
+          echo "$VULN_OUT"
+          if echo "$VULN_OUT" | grep -E "High|Critical"; then
+            echo "High or Critical NuGet vulnerabilities found."
+            exit 1
+          fi
+      - name: Verify formatting
+        run: dotnet format DurableApi.sln --verify-no-changes --no-restore
+      - name: Release build
+        run: dotnet build DurableApi.sln -c Release --no-restore
+
+  arch_and_unit_tests:
+    name: Architecture and Unit Tests
+    needs: build_and_analyze
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          global-json-file: global.json
+      - run: dotnet restore DurableApi.sln --locked-mode
+      - name: Run ArchitectureTests
+        run: dotnet test tests/ArchitectureTests/DurableApi.ArchitectureTests.csproj -c Release --no-restore --logger "trx;LogFileName=arch.trx" --results-directory TestResults/arch
+      - name: Run UnitTests with coverage
+        run: dotnet test tests/UnitTests/DurableApi.UnitTests.csproj -c Release --no-restore --collect:"XPlat Code Coverage" --settings coverlet.runsettings --logger "trx;LogFileName=unit.trx" --results-directory TestResults/unit
+      - name: Assert tests ran
+        run: |
+          grep -q 'outcome="Passed"' TestResults/arch/arch.trx
+          grep -q 'outcome="Passed"' TestResults/unit/unit.trx
+          test -n "$(find TestResults/unit -name 'coverage.cobertura.xml' -print -quit)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: arch-unit-results
+          path: TestResults/
+
+  integration_tests:
+    name: Integration Tests and Coverage Gate
+    needs: build_and_analyze
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          global-json-file: global.json
+      - run: dotnet restore DurableApi.sln --locked-mode
+      - name: Run UnitTests coverage for merge
+        run: dotnet test tests/UnitTests/DurableApi.UnitTests.csproj -c Release --no-restore --collect:"XPlat Code Coverage" --settings coverlet.runsettings --results-directory TestResults/unit
+      - name: Run IntegrationTests with coverage
+        run: dotnet test tests/IntegrationTests/DurableApi.IntegrationTests.csproj -c Release --no-restore --collect:"XPlat Code Coverage" --settings coverlet.runsettings --logger "trx;LogFileName=integration.trx" --results-directory TestResults/integration
+      - name: Enforce 80% line and 80% branch coverage gates
+        run: python3 scripts/check_coverage.py TestResults
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: integration-results
+          path: TestResults/
+
+  e2e_tests:
+    name: E2E Compose Tests
+    needs: build_and_analyze
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          global-json-file: global.json
+      - run: dotnet restore DurableApi.sln --locked-mode
+      - name: Run E2ETests
+        run: dotnet test tests/E2ETests/DurableApi.E2ETests.csproj -c Release --no-restore --logger "trx;LogFileName=e2e.trx" --results-directory TestResults/e2e
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: e2e-results
+          path: |
+            TestResults/
+            tests/E2ETests/TestResults/e2e-logs/
+
+  verify_gate:
+    name: Required CI Gate
+    needs: [build_and_analyze, arch_and_unit_tests, integration_tests, e2e_tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all mandatory jobs succeeded
+        run: |
+          for result in \
+            "${{ needs.build_and_analyze.result }}" \
+            "${{ needs.arch_and_unit_tests.result }}" \
+            "${{ needs.integration_tests.result }}" \
+            "${{ needs.e2e_tests.result }}"; do
+            if [ "$result" != "success" ]; then
+              echo "Mandatory CI job did not succeed (result=$result)."
+              exit 1
+            fi
+          done

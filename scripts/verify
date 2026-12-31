@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
+
+if [ -x "$HOME/.dotnet/dotnet" ]; then
+  export PATH="$HOME/.dotnet:$PATH"
+  export DOTNET_ROOT="$HOME/.dotnet"
+fi
+
+if command -v docker >/dev/null 2>&1 && [ -z "${DOCKER_API_VERSION:-}" ]; then
+  SERVER_API="$(docker version --format '{{.Server.APIVersion}}' 2>/dev/null || true)"
+  if [ -n "$SERVER_API" ] && [ "$(printf '%s\n1.44\n' "$SERVER_API" | sort -V | head -n1)" != "1.44" ]; then
+    export DOCKER_API_VERSION="$SERVER_API"
+  fi
+fi
+
+export DOTNET_CLI_TELEMETRY_OPTOUT=1
+export DOTNET_NOLOGO=1
+
+echo "==> [1/3] Running application verification gates in content/DurableApi"
+"$ROOT_DIR/content/DurableApi/scripts/verify"
+
+echo "==> [2/3] Packing template and running consumer tests"
+WORK_DIR="$(mktemp -d)"
+CLI_HOME="$WORK_DIR/cli-home"
+PKG_OUT="$WORK_DIR/nupkg"
+mkdir -p "$CLI_HOME" "$PKG_OUT"
+
+cleanup() {
+  DOTNET_CLI_HOME="$CLI_HOME" dotnet new uninstall SubaSah.Templates.DurableApi >/dev/null 2>&1 || true
+  rm -rf "$WORK_DIR"
+}
+trap cleanup EXIT
+
+dotnet pack "$ROOT_DIR/pack/SubaSah.Templates.DurableApi.csproj" -c Release -o "$PKG_OUT"
+NUPKG_FILE="$(find "$PKG_OUT" -maxdepth 1 -name 'SubaSah.Templates.DurableApi.*.nupkg' | head -n1)"
+if [ -z "$NUPKG_FILE" ]; then
+  echo "ERROR: Template nupkg was not produced." >&2
+  exit 1
+fi
+
+DOTNET_CLI_HOME="$CLI_HOME" dotnet new install "$NUPKG_FILE"
+
+for APP_NAME in OrderService Contoso.Billing; do
+  echo "==> Verifying generated template: $APP_NAME"
+  APP_DIR="$WORK_DIR/$APP_NAME"
+  DOTNET_CLI_HOME="$CLI_HOME" dotnet new durable-api -n "$APP_NAME" -o "$APP_DIR"
+
+  if [ ! -f "$APP_DIR/$APP_NAME.sln" ]; then
+    echo "ERROR: Expected solution '$APP_NAME.sln' was not created." >&2
+    exit 1
+  fi
+
+  if grep -RniE 'subasah|NUGET_USER|Trusted Publishing|release\.yml' "$APP_DIR/.github" >/dev/null 2>&1; then
+    echo "ERROR: Generated workflows still contain author publish identity." >&2
+    exit 1
+  fi
+
+  (
+    cd "$APP_DIR"
+    dotnet restore "$APP_NAME.sln"
+    dotnet restore "$APP_NAME.sln" --locked-mode
+    chmod +x scripts/verify
+    ./scripts/verify
+  )
+done
+
+echo "==> [3/3] Verifying invalid identifier rejection"
+BAD_DIR="$WORK_DIR/invalid-name"
+DOTNET_CLI_HOME="$CLI_HOME" dotnet new durable-api -n "123-bad-name" -o "$BAD_DIR"
+if (cd "$BAD_DIR" && dotnet build "123-bad-name.sln" -c Release >/dev/null 2>&1); then
+  echo "ERROR: Invalid C# identifier name '123-bad-name' should have failed build validation." >&2
+  exit 1
+fi
+
+echo "==> All repository and template verification gates passed."

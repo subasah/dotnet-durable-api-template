@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>DurableApi.Application</AssemblyName>
+    <RootNamespace>DurableApi.Application</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DurableApi.Domain\DurableApi.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

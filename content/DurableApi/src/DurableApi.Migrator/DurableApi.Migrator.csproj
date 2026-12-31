@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>DurableApi.Migrator</AssemblyName>
+    <RootNamespace>DurableApi.Migrator</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DurableApi.Infrastructure\DurableApi.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

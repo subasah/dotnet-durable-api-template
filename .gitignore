@@ -1,0 +1,15 @@
+bin/
+obj/
+artifacts/
+TestResults/
+coverage/
+*.user
+*.suo
+*.DotSettings.user
+.vs/
+.idea/
+.vscode/
+.env
+*.local
+.DS_Store
+benchmark-results.json

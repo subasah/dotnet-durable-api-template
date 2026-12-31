@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <AssemblyName>DurableApi.Worker</AssemblyName>
+    <RootNamespace>DurableApi.Worker</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DurableApi.Application\DurableApi.Application.csproj" />
+    <ProjectReference Include="..\DurableApi.Infrastructure\DurableApi.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

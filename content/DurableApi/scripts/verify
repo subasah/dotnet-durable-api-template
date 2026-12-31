@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
+
+if [ -x "$HOME/.dotnet/dotnet" ]; then
+  export PATH="$HOME/.dotnet:$PATH"
+  export DOTNET_ROOT="$HOME/.dotnet"
+fi
+
+if command -v docker >/dev/null 2>&1 && [ -z "${DOCKER_API_VERSION:-}" ]; then
+  SERVER_API="$(docker version --format '{{.Server.APIVersion}}' 2>/dev/null || true)"
+  if [ -n "$SERVER_API" ] && [ "$(printf '%s\n1.44\n' "$SERVER_API" | sort -V | head -n1)" != "1.44" ]; then
+    export DOCKER_API_VERSION="$SERVER_API"
+  fi
+fi
+
+export DOTNET_CLI_TELEMETRY_OPTOUT=1
+export DOTNET_NOLOGO=1
+
+echo "==> Restoring DurableApi.sln"
+if ls src/*/packages.lock.json >/dev/null 2>&1; then
+  dotnet restore DurableApi.sln --locked-mode
+else
+  dotnet restore DurableApi.sln
+fi
+
+echo "==> Checking vulnerable packages"
+VULN_OUT="$(dotnet list DurableApi.sln package --vulnerable --include-transitive)"
+echo "$VULN_OUT"
+if echo "$VULN_OUT" | grep -Eq "High|Critical"; then
+  echo "ERROR: High or Critical NuGet vulnerabilities detected." >&2
+  exit 1
+fi
+
+echo "==> Verifying formatting"
+dotnet format DurableApi.sln --verify-no-changes --no-restore
+
+echo "==> Building Release (with analyzers)"
+dotnet build DurableApi.sln -c Release --no-restore
+
+rm -rf TestResults
+mkdir -p TestResults/arch TestResults/unit TestResults/integration TestResults/e2e
+
+echo "==> Running ArchitectureTests"
+dotnet test tests/ArchitectureTests/DurableApi.ArchitectureTests.csproj \
+  -c Release --no-build \
+  --logger "trx;LogFileName=arch.trx" --results-directory TestResults/arch
+
+echo "==> Running UnitTests with coverage"
+dotnet test tests/UnitTests/DurableApi.UnitTests.csproj \
+  -c Release --no-build \
+  --collect:"XPlat Code Coverage" --settings coverlet.runsettings \
+  --logger "trx;LogFileName=unit.trx" --results-directory TestResults/unit
+
+echo "==> Running IntegrationTests with coverage"
+dotnet test tests/IntegrationTests/DurableApi.IntegrationTests.csproj \
+  -c Release --no-build \
+  --collect:"XPlat Code Coverage" --settings coverlet.runsettings \
+  --logger "trx;LogFileName=integration.trx" --results-directory TestResults/integration
+
+echo "==> Enforcing >= 80% line AND >= 80% branch coverage gates"
+python3 scripts/check_coverage.py TestResults
+
+echo "==> Running E2ETests (Docker Compose)"
+dotnet test tests/E2ETests/DurableApi.E2ETests.csproj \
+  -c Release --no-build \
+  --logger "trx;LogFileName=e2e.trx" --results-directory TestResults/e2e
+
+echo "==> All verification gates passed."

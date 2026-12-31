@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>DurableApi.Domain</AssemblyName>
+    <RootNamespace>DurableApi.Domain</RootNamespace>
+  </PropertyGroup>
+
+</Project>

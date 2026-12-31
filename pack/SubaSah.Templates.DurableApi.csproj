@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageId>SubaSah.Templates.DurableApi</PackageId>
+    <PackageVersion>0.1.0</PackageVersion>
+    <PackageType>Template</PackageType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IncludeContentInPack>true</IncludeContentInPack>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <ContentTargetFolders>content</ContentTargetFolders>
+    <NoDefaultExcludes>true</NoDefaultExcludes>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <EnableDefaultItems>false</EnableDefaultItems>
+
+    <Title>Durable API .NET 10 Template</Title>
+    <Authors>subasah</Authors>
+    <Description>Production-grade .NET 10 durable asynchronous import API template with PostgreSQL SKIP LOCKED leases, idempotency, cooperative cancellation, OpenTelemetry trace linking, schema compatibility probes, and strict quality gates.</Description>
+    <PackageTags>dotnet-new;templates;web;api;postgresql;efcore;worker;opentelemetry;durable</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/subasah/dotnet-durable-api-template</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/subasah/dotnet-durable-api-template</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.TemplateEngine.Authoring.Tasks" Version="10.0.405" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="\" />
+    <Content Include="../content/DurableApi/**/*"
+             Exclude="../content/DurableApi/**/bin/**;../content/DurableApi/**/obj/**;../content/DurableApi/**/TestResults/**;../content/DurableApi/**/coverage/**;../content/DurableApi/**/.env;../content/DurableApi/**/.env.*;../content/DurableApi/**/secrets.json;../content/DurableApi/**/packages.lock.json;../content/DurableApi/**/*.user;../content/DurableApi/**/*.suo;../content/DurableApi/**/.DS_Store"
+             PackagePath="content/DurableApi" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageValidationBaseline Include="false" Condition="false" />
+  </ItemGroup>
+
+</Project>

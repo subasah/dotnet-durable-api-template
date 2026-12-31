@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
+
+if [ -x "$HOME/.dotnet/dotnet" ]; then
+  export PATH="$HOME/.dotnet:$PATH"
+  export DOTNET_ROOT="$HOME/.dotnet"
+fi
+
+export DOTNET_CLI_TELEMETRY_OPTOUT=1
+export DOTNET_NOLOGO=1
+
+ARTIFACTS_DIR="$ROOT_DIR/artifacts"
+rm -rf "$ARTIFACTS_DIR"
+mkdir -p "$ARTIFACTS_DIR"
+
+echo "==> Packing SubaSah.Templates.DurableApi"
+dotnet pack "$ROOT_DIR/pack/SubaSah.Templates.DurableApi.csproj" -c Release -o "$ARTIFACTS_DIR"
+
+NUPKG_FILE="$(find "$ARTIFACTS_DIR" -maxdepth 1 -name 'SubaSah.Templates.DurableApi.*.nupkg' | head -n1)"
+if [ -z "$NUPKG_FILE" ]; then
+  echo "ERROR: Failed to locate packed nupkg in artifacts/." >&2
+  exit 1
+fi
+
+echo "==> Inspecting nupkg contents: $(basename "$NUPKG_FILE")"
+python3 - "$NUPKG_FILE" <<'PY'
+import sys, zipfile
+
+nupkg = sys.argv[1]
+forbidden = ("/bin/", "/obj/", "/TestResults/", "/coverage/", "/.env", "secrets.json", "packages.lock.json")
+with zipfile.ZipFile(nupkg, "r") as zf:
+    names = zf.namelist()
+    print(f"Total entries in nupkg: {len(names)}")
+    for name in names:
+        for bad in forbidden:
+            if bad in name:
+                print(f"ERROR: Forbidden entry in nupkg: {name}", file=sys.stderr)
+                sys.exit(1)
+    required = [
+        "content/DurableApi/.template.config/template.json",
+        "content/DurableApi/DurableApi.sln",
+        "content/DurableApi/compose.yaml",
+    ]
+    for req in required:
+        if req not in names:
+            print(f"ERROR: Required entry missing from nupkg: {req}", file=sys.stderr)
+            sys.exit(1)
+PY
+
+echo "==> Smoke testing template installation and generation"
+WORK_DIR="$(mktemp -d)"
+CLI_HOME="$WORK_DIR/cli-home"
+mkdir -p "$CLI_HOME"
+cleanup() {
+  DOTNET_CLI_HOME="$CLI_HOME" dotnet new uninstall SubaSah.Templates.DurableApi >/dev/null 2>&1 || true
+  rm -rf "$WORK_DIR"
+}
+trap cleanup EXIT
+
+DOTNET_CLI_HOME="$CLI_HOME" dotnet new install "$NUPKG_FILE"
+DOTNET_CLI_HOME="$CLI_HOME" dotnet new durable-api -n SampleOrderService -o "$WORK_DIR/SampleOrderService"
+(
+  cd "$WORK_DIR/SampleOrderService"
+  dotnet restore SampleOrderService.sln
+  dotnet restore SampleOrderService.sln --locked-mode
+)
+
+echo "==> Generating SHA-256 checksums and SBOM"
+(
+  cd "$ARTIFACTS_DIR"
+  shasum -a 256 "$(basename "$NUPKG_FILE")" > SHA256SUMS.txt
+)
+
+python3 - "$NUPKG_FILE" "$ARTIFACTS_DIR/sbom.spdx.json" <<'PY'
+import hashlib, json, sys, zipfile, datetime, xml.etree.ElementTree as ET
+
+nupkg_path, out_path = sys.argv[1], sys.argv[2]
+with open(nupkg_path, "rb") as f:
+    sha256 = hashlib.sha256(f.read()).hexdigest()
+
+with zipfile.ZipFile(nupkg_path, "r") as zf:
+    nuspec_name = next(n for n in zf.namelist() if n.endswith(".nuspec"))
+    root = ET.fromstring(zf.read(nuspec_name))
+    ns = {"n": root.tag.split("}")[0].strip("{")} if "}" in root.tag else {}
+    def get_text(tag):
+        el = root.find(f".//n:{tag}", ns) if ns else root.find(f".//{tag}")
+        return el.text if el is not None else ""
+    pkg_id = get_text("id")
+    version = get_text("version")
+    license_expr = get_text("license") or "MIT"
+
+sbom = {
+    "spdxVersion": "SPDX-2.3",
+    "dataLicense": "CC0-1.0",
+    "SPDXID": "SPDXRef-DOCUMENT",
+    "name": f"{pkg_id}-{version}",
+    "documentNamespace": f"https://github.com/subasah/dotnet-durable-api-template/spdx/{pkg_id}-{version}",
+    "creationInfo": {
+        "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "creators": ["Tool: scripts/package"],
+    },
+    "packages": [
+        {
+            "SPDXID": "SPDXRef-Package-Template",
+            "name": pkg_id,
+            "versionInfo": version,
+            "downloadLocation": "https://www.nuget.org/packages/SubaSah.Templates.DurableApi",
+            "licenseDeclared": license_expr,
+            "checksums": [{"algorithm": "SHA256", "checksumValue": sha256}],
+        }
+    ],
+}
+with open(out_path, "w") as f:
+    json.dump(sbom, f, indent=2)
+PY
+
+echo "==> Packaging complete:"
+ls -la "$ARTIFACTS_DIR"
+cat "$ARTIFACTS_DIR/SHA256SUMS.txt"
