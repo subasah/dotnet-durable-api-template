@@ -23,7 +23,7 @@ Running `dotnet new durable-api -n OrderService` generates a complete self-conta
 ## Install the Published Template
 
 ```bash
-dotnet new install DurableApi.Templates@0.1.1
+dotnet new install DurableApi.Templates@0.1.2
 dotnet new durable-api -n OrderService
 cd OrderService
 ```
