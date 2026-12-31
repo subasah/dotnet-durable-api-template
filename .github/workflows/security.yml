@@ -32,7 +32,7 @@ jobs:
         run: |
           dotnet restore DurableApi.sln --locked-mode
           dotnet build DurableApi.sln -c Release --no-restore
-      - uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
 
   gitleaks:
     name: Gitleaks Secret Scan
