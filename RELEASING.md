@@ -1,4 +1,4 @@
-# Releasing `SubaSah.Templates.DurableApi`
+# Releasing `DurableApi.Templates`
 
 ## Owner Release Procedure
 
@@ -8,7 +8,7 @@
    - Repository: `dotnet-durable-api-template`
    - Workflow: `release.yml`
    - Environment: `release`
-   - Package glob: `SubaSah.Templates.DurableApi`
+   - Package glob: `DurableApi.Templates`
    - Allow new packages for the first release.
 3. Set the GitHub Actions variable `NUGET_USER` to the nuget.org profile name (not the email address).
 4. Run `./scripts/verify` and `./scripts/package` from a clean checkout.
@@ -20,7 +20,7 @@
 6. The `release.yml` workflow verifies SemVer + `main` ancestry, runs CI and security workflows, packs once, attests provenance, exchanges GitHub OIDC for a temporary NuGet key in the `release` environment, pushes the verified `.nupkg`, and creates the GitHub Release after a successful push.
 7. Verify the package on nuget.org, then run:
    ```bash
-   dotnet new install SubaSah.Templates.DurableApi@0.1.0
+   dotnet new install DurableApi.Templates@0.1.0
    ```
 8. Generate a fresh project and run its `./scripts/verify`.
 

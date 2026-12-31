@@ -128,14 +128,14 @@ jobs:
           CLI_HOME="$WORK_DIR/cli-home"
           PKG_OUT="$WORK_DIR/nupkg"
           mkdir -p "$CLI_HOME" "$PKG_OUT"
-          trap 'DOTNET_CLI_HOME="$CLI_HOME" dotnet new uninstall SubaSah.Templates.DurableApi >/dev/null 2>&1 || true; rm -rf "$WORK_DIR"' EXIT
-          dotnet pack pack/SubaSah.Templates.DurableApi.csproj -c Release -o "$PKG_OUT"
-          NUPKG=$(find "$PKG_OUT" -maxdepth 1 -name 'SubaSah.Templates.DurableApi.*.nupkg' | head -n1)
+          trap 'DOTNET_CLI_HOME="$CLI_HOME" dotnet new uninstall DurableApi.Templates >/dev/null 2>&1 || true; rm -rf "$WORK_DIR"' EXIT
+          dotnet pack pack/DurableApi.Templates.csproj -c Release -o "$PKG_OUT"
+          NUPKG=$(find "$PKG_OUT" -maxdepth 1 -name 'DurableApi.Templates.*.nupkg' | head -n1)
           DOTNET_CLI_HOME="$CLI_HOME" dotnet new install "$NUPKG"
           for NAME in OrderService Contoso.Billing; do
             OUT="$WORK_DIR/$NAME"
             DOTNET_CLI_HOME="$CLI_HOME" dotnet new durable-api -n "$NAME" -o "$OUT"
-            if grep -RniE 'subasah|NUGET_USER|Trusted Publishing|release\.yml' "$OUT/.github" >/dev/null 2>&1; then
+            if grep -RniE 'subasah|DurableApi\.Templates|NUGET_USER|Trusted Publishing|release\.yml' "$OUT/.github" >/dev/null 2>&1; then
               echo "Generated workflow contains author publish identity"
               exit 1
             fi

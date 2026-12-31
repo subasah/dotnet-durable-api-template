@@ -1,4 +1,4 @@
-# dotnet-durable-api-template (`SubaSah.Templates.DurableApi`)
+# dotnet-durable-api-template (`DurableApi.Templates`)
 
 A .NET 10 `dotnet new` template shipping a production-grade durable asynchronous CSV import vertical slice with PostgreSQL `SKIP LOCKED` work claiming, lease-generation fencing, crash-resume checkpoints, cooperative cancellation, OpenTelemetry `ActivityLink` trace correlation, schema compatibility probes, and strict CI/security gates.
 
@@ -23,7 +23,7 @@ Running `dotnet new durable-api -n OrderService` generates a complete self-conta
 ## Install the Published Template
 
 ```bash
-dotnet new install SubaSah.Templates.DurableApi@0.1.0
+dotnet new install DurableApi.Templates@0.1.0
 dotnet new durable-api -n OrderService
 cd OrderService
 ```

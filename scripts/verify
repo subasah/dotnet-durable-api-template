@@ -29,13 +29,13 @@ PKG_OUT="$WORK_DIR/nupkg"
 mkdir -p "$CLI_HOME" "$PKG_OUT"
 
 cleanup() {
-  DOTNET_CLI_HOME="$CLI_HOME" dotnet new uninstall SubaSah.Templates.DurableApi >/dev/null 2>&1 || true
+  DOTNET_CLI_HOME="$CLI_HOME" dotnet new uninstall DurableApi.Templates >/dev/null 2>&1 || true
   rm -rf "$WORK_DIR"
 }
 trap cleanup EXIT
 
-dotnet pack "$ROOT_DIR/pack/SubaSah.Templates.DurableApi.csproj" -c Release -o "$PKG_OUT"
-NUPKG_FILE="$(find "$PKG_OUT" -maxdepth 1 -name 'SubaSah.Templates.DurableApi.*.nupkg' | head -n1)"
+dotnet pack "$ROOT_DIR/pack/DurableApi.Templates.csproj" -c Release -o "$PKG_OUT"
+NUPKG_FILE="$(find "$PKG_OUT" -maxdepth 1 -name 'DurableApi.Templates.*.nupkg' | head -n1)"
 if [ -z "$NUPKG_FILE" ]; then
   echo "ERROR: Template nupkg was not produced." >&2
   exit 1
@@ -53,7 +53,7 @@ for APP_NAME in OrderService Contoso.Billing; do
     exit 1
   fi
 
-  if grep -RniE 'subasah|NUGET_USER|Trusted Publishing|release\.yml' "$APP_DIR/.github" >/dev/null 2>&1; then
+  if grep -RniE 'subasah|DurableApi\.Templates|NUGET_USER|Trusted Publishing|release\.yml' "$APP_DIR/.github" >/dev/null 2>&1; then
     echo "ERROR: Generated workflows still contain author publish identity." >&2
     exit 1
   fi

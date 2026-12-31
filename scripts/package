@@ -16,10 +16,10 @@ ARTIFACTS_DIR="$ROOT_DIR/artifacts"
 rm -rf "$ARTIFACTS_DIR"
 mkdir -p "$ARTIFACTS_DIR"
 
-echo "==> Packing SubaSah.Templates.DurableApi"
-dotnet pack "$ROOT_DIR/pack/SubaSah.Templates.DurableApi.csproj" -c Release -o "$ARTIFACTS_DIR"
+echo "==> Packing DurableApi.Templates"
+dotnet pack "$ROOT_DIR/pack/DurableApi.Templates.csproj" -c Release -o "$ARTIFACTS_DIR"
 
-NUPKG_FILE="$(find "$ARTIFACTS_DIR" -maxdepth 1 -name 'SubaSah.Templates.DurableApi.*.nupkg' | head -n1)"
+NUPKG_FILE="$(find "$ARTIFACTS_DIR" -maxdepth 1 -name 'DurableApi.Templates.*.nupkg' | head -n1)"
 if [ -z "$NUPKG_FILE" ]; then
   echo "ERROR: Failed to locate packed nupkg in artifacts/." >&2
   exit 1
@@ -55,7 +55,7 @@ WORK_DIR="$(mktemp -d)"
 CLI_HOME="$WORK_DIR/cli-home"
 mkdir -p "$CLI_HOME"
 cleanup() {
-  DOTNET_CLI_HOME="$CLI_HOME" dotnet new uninstall SubaSah.Templates.DurableApi >/dev/null 2>&1 || true
+  DOTNET_CLI_HOME="$CLI_HOME" dotnet new uninstall DurableApi.Templates >/dev/null 2>&1 || true
   rm -rf "$WORK_DIR"
 }
 trap cleanup EXIT
@@ -107,7 +107,7 @@ sbom = {
             "SPDXID": "SPDXRef-Package-Template",
             "name": pkg_id,
             "versionInfo": version,
-            "downloadLocation": "https://www.nuget.org/packages/SubaSah.Templates.DurableApi",
+            "downloadLocation": "https://www.nuget.org/packages/DurableApi.Templates",
             "licenseDeclared": license_expr,
             "checksums": [{"algorithm": "SHA256", "checksumValue": sha256}],
         }
