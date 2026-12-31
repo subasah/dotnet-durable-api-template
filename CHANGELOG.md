@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.1] - 2026-12-31
+
+- Fix `release.yml` reusable `security` workflow permissions and `publish` SDK setup; first NuGet package release.
+
 ## [0.1.0] - 2026-12-31
 
 - Initial release of `DurableApi.Templates` (`durable-api`) targeting .NET 10.
